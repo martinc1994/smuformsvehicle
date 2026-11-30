@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   RelevamientoVehiculo,
   Usuario,
@@ -11,6 +11,7 @@ import {
   tieneLas3Fotos,
 } from '../lib/supabase';
 import { compressImageToWebP } from '../utils/imageCompressor';
+import { PrintableResumenTable } from './PrintableResumenTable';
 import {
   Search,
   Camera,
@@ -26,7 +27,8 @@ import {
   Save,
   Printer,
   Clock,
-  ArrowRight,
+  X,
+  Table,
 } from 'lucide-react';
 
 interface Props {
@@ -48,6 +50,8 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
   );
   const [vehiculoActivo, setVehiculoActivo] =
     useState<RelevamientoVehiculo | null>(null);
+  const [mostrarImpresoGeneral, setMostrarImpresoGeneral] = useState(false);
+  const editorRef = useRef<HTMLFormElement | null>(null);
 
   // Estados de las 3 fotografías a cargar o reemplazar
   const [fotoFrontal, setFotoFrontal] = useState<FotoComprimida | null>(null);
@@ -92,6 +96,9 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
     setFotoPosterior(null);
     setErrorMsg(null);
     setSuccessMsg(null);
+    setTimeout(() => {
+      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   };
 
   const handleFileUpload = async (
@@ -174,6 +181,15 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
   const totalPendientesCount = registros.filter((r) => !tieneLas3Fotos(r)).length;
   const totalCompletosCount = registros.filter((r) => tieneLas3Fotos(r)).length;
 
+  if (mostrarImpresoGeneral) {
+    return (
+      <PrintableResumenTable
+        registros={registros}
+        onClose={() => setMostrarImpresoGeneral(false)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6 pb-12">
       {/* Banner Operativo para Relevadores de Campo */}
@@ -191,7 +207,16 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setMostrarImpresoGeneral(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs shadow-sm transition cursor-pointer"
+          >
+            <Table className="w-4 h-4" />
+            Imprimir Padrón General ({registros.length})
+          </button>
+
           <div className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl px-4 py-2.5 text-center">
             <span className="block text-[10px] uppercase tracking-wider text-amber-300 font-bold">
               Pendientes de Fotos
@@ -211,180 +236,15 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Buscador Rápido por Patente (Sin espacios ni guiones) */}
-      <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-          <label className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#1B365D] dark:text-blue-300">
-            1. Ingrese Número de Patente / Dominio (Sin espacios ni guiones)
-          </label>
-
-          <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setFiltroPendientes('pendientes')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                filtroPendientes === 'pendientes'
-                  ? 'bg-amber-500 text-slate-950 shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              Pendientes de Fotos ({totalPendientesCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setFiltroPendientes('todos')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                filtroPendientes === 'todos'
-                  ? 'bg-[#1B365D] text-white shadow-sm'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              Todos ({registros.length})
-            </button>
-          </div>
-        </div>
-
-        <div className="relative">
-          <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            placeholder="ESCRIBA LA PATENTE AQUÍ (EJ: AC452MK o A148KZP)..."
-            value={queryPatente}
-            onChange={(e) => {
-              // Limpiar espacios y guiones en vivo para comodidad del relevador
-              const limpio = e.target.value
-                .toUpperCase()
-                .replace(/[^A-Z0-9]/g, '');
-              setQueryPatente(limpio);
-            }}
-            className="w-full pl-12 pr-28 py-4 rounded-2xl border-2 border-blue-500/40 dark:border-blue-500/50 bg-slate-50 dark:bg-slate-800/90 text-base sm:text-lg font-extrabold font-mono uppercase tracking-widest text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          {queryPatente && (
-            <button
-              type="button"
-              onClick={() => setQueryPatente('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
-            >
-              Limpiar
-            </button>
-          )}
-        </div>
-
-        {/* Lista horizontal/rápida de coincidencias */}
-        <div className="space-y-2.5 pt-1">
-          {resultados.length === 0 ? (
-            <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 text-center">
-              <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                No se encontraron vehículos con la patente "{cleanSearch}" en esta vista.
-              </p>
-              {filtroPendientes === 'pendientes' && (
-                <button
-                  type="button"
-                  onClick={() => setFiltroPendientes('todos')}
-                  className="mt-2 text-xs font-bold text-blue-600 dark:text-blue-400 underline cursor-pointer"
-                >
-                  Buscar también entre los vehículos que ya tienen fotos cargadas
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {resultados.map((reg) => {
-                const completo = tieneLas3Fotos(reg);
-                const isSelected = vehiculoActivo?.id === reg.id;
-                const fotosCount =
-                  (reg.foto_frontal_url ? 1 : 0) +
-                  (reg.foto_lateral_url ? 1 : 0) +
-                  (reg.foto_posterior_url ? 1 : 0);
-
-                return (
-                  <div
-                    key={reg.id}
-                    onClick={() => seleccionarVehiculo(reg)}
-                    className={`text-left p-4 rounded-2xl border-2 transition cursor-pointer flex flex-col justify-between gap-3 ${
-                      isSelected
-                        ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 shadow-md'
-                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-blue-400'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-black text-white font-mono font-extrabold text-sm tracking-widest border border-slate-700">
-                          {formatearDominioVisual(reg.dominio)}
-                        </span>
-                        <span className="ml-2 text-xs font-bold text-slate-500 dark:text-slate-400">
-                          {reg.numero_correlativo}
-                        </span>
-                      </div>
-
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                          completo
-                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
-                            : 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40'
-                        }`}
-                      >
-                        {completo ? '3/3 Fotos OK' : `Faltan Fotos (${fotosCount}/3)`}
-                      </span>
-                    </div>
-
-                    <div>
-                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
-                        {reg.tipo_vehiculo}: {reg.marca} {reg.modelo}
-                      </div>
-                      <div className="text-xs text-slate-600 dark:text-slate-300">
-                        Color: <strong>{reg.color_predominante}</strong> • Año:{' '}
-                        <strong>{reg.anio_aproximado || 'S/D'}</strong> • Estado:{' '}
-                        <strong>{reg.estado_general}</strong>
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 truncate">
-                        <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                        <span className="truncate font-semibold">
-                          {reg.sector_corralon}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/60">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          seleccionarVehiculo(reg);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition cursor-pointer"
-                      >
-                        <Camera className="w-3.5 h-3.5" />
-                        {completo ? 'Ver / Editar Fotos' : 'Subir Fotos'}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectPrint(reg);
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1B365D] hover:bg-[#132847] text-white text-xs font-bold transition cursor-pointer"
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        Ver Ficha A4
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-
       {/* ===================================================================
           FICHA RESUMIDA DE VERIFICACIÓN EN CAMPO + CARGA DE LAS 3 FOTOS WEBP
+          (Ubicada arriba de la grilla de tarjetas para apertura inmediata)
       =================================================================== */}
       {vehiculoActivo && (
         <form
+          ref={editorRef}
           onSubmit={handleGuardarFotos}
-          className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-[#1B365D] dark:border-blue-500/60 shadow-lg overflow-hidden space-y-6"
+          className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-[#1B365D] dark:border-blue-500/60 shadow-xl overflow-hidden space-y-6 scroll-mt-24"
         >
           {/* Cabecera del vehículo localizado */}
           <div className="bg-[#1B365D] text-white px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
@@ -404,14 +264,26 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => onSelectPrint(vehiculoActivo)}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              Ver Ficha Técnica A4
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onSelectPrint(vehiculoActivo)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition cursor-pointer"
+              >
+                <Printer className="w-4 h-4" />
+                Ver Ficha Técnica A4
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setVehiculoActivo(null)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-white text-xs font-bold transition cursor-pointer"
+                title="Cerrar panel de carga fotográfica"
+              >
+                <X className="w-4 h-4" />
+                Cerrar
+              </button>
+            </div>
           </div>
 
           <div className="p-5 sm:p-6 space-y-6">
@@ -419,7 +291,7 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
             <div>
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3 flex items-center gap-2">
                 <Car className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                2. Resumen de Verificación Física en el Predio (Datos cargados por Data Entry)
+                Resumen de Verificación Física en el Predio (Datos cargados por Data Entry)
               </h4>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -524,7 +396,7 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300 flex items-center gap-2">
                   <Camera className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                  3. Captura de las 3 Fotografías del Vehículo (Conversión automática a WebP liviano)
+                  Captura de las 3 Fotografías del Vehículo (Conversión automática a WebP liviano)
                 </h4>
                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
                   <Sparkles className="w-3.5 h-3.5" />
@@ -730,6 +602,173 @@ export const RelevadorFotoQuickFlow: React.FC<Props> = ({
           </div>
         </form>
       )}
+
+      {/* Buscador Rápido por Patente (Sin espacios ni guiones) */}
+      <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <label className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-[#1B365D] dark:text-blue-300">
+            1. Ingrese Número de Patente / Dominio (Sin espacios ni guiones)
+          </label>
+
+          <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={() => setFiltroPendientes('pendientes')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                filtroPendientes === 'pendientes'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              Pendientes de Fotos ({totalPendientesCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setFiltroPendientes('todos')}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                filtroPendientes === 'todos'
+                  ? 'bg-[#1B365D] text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              Todos ({registros.length})
+            </button>
+          </div>
+        </div>
+
+        <div className="relative">
+          <Search className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            placeholder="ESCRIBA LA PATENTE AQUÍ (EJ: AC452MK o A148KZP)..."
+            value={queryPatente}
+            onChange={(e) => {
+              // Limpiar espacios y guiones en vivo para comodidad del relevador
+              const limpio = e.target.value
+                .toUpperCase()
+                .replace(/[^A-Z0-9]/g, '');
+              setQueryPatente(limpio);
+            }}
+            className="w-full pl-12 pr-28 py-4 rounded-2xl border-2 border-blue-500/40 dark:border-blue-500/50 bg-slate-50 dark:bg-slate-800/90 text-base sm:text-lg font-extrabold font-mono uppercase tracking-widest text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          {queryPatente && (
+            <button
+              type="button"
+              onClick={() => setQueryPatente('')}
+              className="absolute right-3 top-1/2 -translate-y-1/2 px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
+
+        {/* Lista horizontal/rápida de coincidencias */}
+        <div className="space-y-2.5 pt-1">
+          {resultados.length === 0 ? (
+            <div className="p-6 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-dashed border-slate-300 dark:border-slate-700 text-center">
+              <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                No se encontraron vehículos con la patente "{cleanSearch}" en esta vista.
+              </p>
+              {filtroPendientes === 'pendientes' && (
+                <button
+                  type="button"
+                  onClick={() => setFiltroPendientes('todos')}
+                  className="mt-2 text-xs font-bold text-blue-600 dark:text-blue-400 underline cursor-pointer"
+                >
+                  Buscar también entre los vehículos que ya tienen fotos cargadas
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              {resultados.map((reg) => {
+                const completo = tieneLas3Fotos(reg);
+                const isSelected = vehiculoActivo?.id === reg.id;
+                const fotosCount =
+                  (reg.foto_frontal_url ? 1 : 0) +
+                  (reg.foto_lateral_url ? 1 : 0) +
+                  (reg.foto_posterior_url ? 1 : 0);
+
+                return (
+                  <div
+                    key={reg.id}
+                    onClick={() => seleccionarVehiculo(reg)}
+                    className={`text-left p-4 rounded-2xl border-2 transition cursor-pointer flex flex-col justify-between gap-3 ${
+                      isSelected
+                        ? 'border-blue-600 bg-blue-50/60 dark:bg-blue-950/40 shadow-md'
+                        : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 hover:border-blue-400'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-black text-white font-mono font-extrabold text-sm tracking-widest border border-slate-700">
+                          {formatearDominioVisual(reg.dominio)}
+                        </span>
+                        <span className="ml-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                          {reg.numero_correlativo}
+                        </span>
+                      </div>
+
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                          completo
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+                            : 'bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/40'
+                        }`}
+                      >
+                        {completo ? '3/3 Fotos OK' : `Faltan Fotos (${fotosCount}/3)`}
+                      </span>
+                    </div>
+
+                    <div>
+                      <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                        {reg.tipo_vehiculo}: {reg.marca} {reg.modelo}
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-slate-300">
+                        Color: <strong>{reg.color_predominante}</strong> • Año:{' '}
+                        <strong>{reg.anio_aproximado || 'S/D'}</strong> • Estado:{' '}
+                        <strong>{reg.estado_general}</strong>
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+                        <span className="truncate font-semibold">
+                          {reg.sector_corralon}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-200/80 dark:border-slate-700/60">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          seleccionarVehiculo(reg);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold transition cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        {completo ? 'Ver / Editar Fotos' : 'Subir Fotos'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectPrint(reg);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1B365D] hover:bg-[#132847] text-white text-xs font-bold transition cursor-pointer"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Ver Ficha A4
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 };
